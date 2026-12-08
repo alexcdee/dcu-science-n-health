@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+/* Same tokens as the society website (../src/index.css). */
+@theme {
+  --color-navy: #0e1f6b;
+  --color-blue: #1a3fd6;
+  --color-blue-bright: #2f5bff;
+  --color-blue-pale: #eaf0ff;
+  --color-ink: #0b1330;
+  --color-ink-soft: #4b5372;
+  --color-yellow: #ffd23f;
+  --color-pink: #ff5c8a;
+  --radius-card: 18px;
+  --shadow-card: 0 12px 30px rgba(14, 31, 107, 0.15);
+  --font-sans: var(--font-inter), sans-serif;
+  --font-display: var(--font-archivo), var(--font-inter), sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  body {
+    background: #fafbff;
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    line-height: 1.1;
+    color: var(--color-navy);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  a:not([class]) {
+    color: var(--color-blue);
+    text-decoration: underline;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1120px] px-4 sm:px-6;
+  }
+
+  .card {
+    @apply rounded-card border-2 border-navy/10 bg-white p-5 shadow-card sm:p-6;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border-[3px] border-ink px-6 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-yellow text-ink shadow-[0_5px_0_rgba(11,19,48,0.9)] enabled:hover:-translate-y-0.5;
+  }
+
+  .btn-outline {
+    @apply border-navy bg-transparent text-navy enabled:hover:bg-navy enabled:hover:text-white;
+  }
+
+  .field {
+    @apply w-full rounded-[10px] border-2 border-navy/20 bg-white px-3 py-2.5 text-base focus:border-blue-bright focus:outline-none;
+  }
+
+  .error {
+    @apply rounded-[10px] bg-pink/15 px-3 py-2 text-sm font-semibold text-ink;
+  }
+
+  .warning {
+    @apply rounded-[10px] border-2 border-yellow bg-yellow/20 px-3 py-2 text-sm text-ink;
+  }
+
+  .prose-page h2 {
+    @apply mt-8 mb-2 text-xl;
+  }
+
+  .prose-page p,
+  .prose-page ul {
+    @apply mt-2 text-ink-soft;
+  }
+
+  .prose-page ul {
+    @apply list-disc pl-5;
+  }
+}
