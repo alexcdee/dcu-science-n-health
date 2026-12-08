@@ -56,7 +56,8 @@ Then open the project's cron job settings in Vercel, run the job once and check 
 If it does not, expired contacts stay in the database.
 
 If posting says "Too many requests" on the very first try, Upstash is not configured: the board
-refuses writes rather than run without a limit. Preview deployments also need the variables and a
+refuses writes rather than run without a limit. The board also needs `SESSION_SECRET`, not just the admin page: without it,
+posting, interest and Show contact answer "not fully set up". Preview deployments also need the variables and a
 Turnstile hostname.
 
 ## How it behaves
