@@ -4,7 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import logo from "@/assets/logo.webp";
+import { signOut } from "@/auth";
 import { BASE_PATH, INSTAGRAM_URL } from "@/lib/config";
+import { currentUser } from "@/lib/session";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -12,20 +14,40 @@ const archivo = Archivo_Black({ subsets: ["latin"], weight: "400", variable: "--
 
 export const metadata: Metadata = {
   title: "Ticket board · DCU Science & Health Society",
-  description: "Post that you are buying or selling a ticket.",
+  description: "Resell a ticket safely, with a private chat and committee checks.",
   icons: { icon: `${BASE_PATH}/favicon.webp` },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const user = await currentUser().catch(() => null);
   return (
     <html lang="en" className={`${inter.variable} ${archivo.variable}`}>
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <header className="border-b border-navy/10 bg-white">
-          <div className="container-page py-3">
+          <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
             <Link href="/" className="inline-flex items-center gap-3 font-extrabold text-navy">
               <Image src={logo} alt="" width={40} height={40} className="rounded-full" />
               <span>Ticket board</span>
             </Link>
+            <nav className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+              <Link href="/sell">Sell a ticket</Link>
+              {user && <Link href="/my">My tickets</Link>}
+              {user?.committee && <Link href="/committee">Committee</Link>}
+              {user ? (
+                <form
+                  action={async () => {
+                    "use server";
+                    await signOut({ redirectTo: BASE_PATH });
+                  }}
+                >
+                  <button type="submit" className="underline">
+                    Sign out
+                  </button>
+                </form>
+              ) : (
+                <Link href="/signin">Sign in</Link>
+              )}
+            </nav>
           </div>
         </header>
 

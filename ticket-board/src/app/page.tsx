@@ -1,52 +1,68 @@
-import { PostForm } from "@/components/PostForm";
-import { PostList } from "@/components/PostList";
+import Link from "next/link";
+import { RequestTicket } from "@/components/RequestTicket";
+import { WarningBanner } from "@/components/WarningBanner";
 import { getDb } from "@/lib/db";
-import { listPosts } from "@/lib/posts-repo";
+import { expireOverdue } from "@/lib/expiry";
+import { formatDate, formatMoney } from "@/lib/format";
+import { currentUser } from "@/lib/session";
+import { requireVerification } from "@/lib/settings";
+import { listPublic } from "@/lib/tickets-repo";
 
 export const dynamic = "force-dynamic";
 
-// A failed refresh must not replace the page: that would lose the manage link,
-// which the form shows only once.
-async function loadPosts() {
+async function load() {
   try {
-    return await listPosts(getDb());
+    const db = getDb();
+    await expireOverdue(db);
+    return await listPublic(db, requireVerification());
   } catch (error) {
-    console.error("Could not list posts:", (error as Error).message);
+    console.error("Could not list tickets:", (error as Error).message);
     return null;
   }
 }
 
-export default async function BoardPage() {
-  const posts = await loadPosts();
+export default async function TicketsPage() {
+  const [tickets, user] = await Promise.all([load(), currentUser().catch(() => null)]);
 
   return (
-    <>
-      <h1 className="text-3xl sm:text-4xl">Buying or selling a ticket?</h1>
-      <p className="mt-3 max-w-xl text-ink-soft">
-        Post here and get in touch with each other directly. No accounts and no payments happen on
-        this site, so check who you are dealing with before you send money.
-      </p>
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1.1fr_1fr_1fr]">
-        <PostForm />
-        {posts ? (
-          <>
-            <PostList
-              title="Selling"
-              empty="No tickets for sale right now."
-              posts={posts.filter((post) => post.type === "sell")}
-            />
-            <PostList
-              title="Buying"
-              empty="Nobody is looking right now."
-              posts={posts.filter((post) => post.type === "buy")}
-            />
-          </>
-        ) : (
-          <p className="error lg:col-span-2" role="alert">
-            The posts could not be loaded. Refresh the page in a minute.
-          </p>
-        )}
+    <div className="grid gap-6">
+      <div>
+        <h1 className="text-3xl sm:text-4xl">Tickets for sale</h1>
+        <p className="mt-3 max-w-xl text-ink-soft">
+          Students reselling tickets they can no longer use. Every listing is checked by the
+          committee. You pay each other directly; this site never handles money.
+        </p>
       </div>
-    </>
+      <WarningBanner />
+      {!tickets && (
+        <p className="error" role="alert">
+          The tickets could not be loaded. Refresh the page in a minute.
+        </p>
+      )}
+      {tickets?.length === 0 && <p className="text-ink-soft">No tickets for sale right now.</p>}
+      <ul className="grid gap-4 md:grid-cols-2">
+        {tickets?.map((ticket) => (
+          <li key={ticket.id} className="card grid gap-3">
+            <div>
+              <h2 className="text-xl">{ticket.event}</h2>
+              <p className="text-sm text-ink-soft">{formatDate(ticket.eventDate)}</p>
+            </div>
+            <p>
+              <strong>{formatMoney(ticket.askingCents)}</strong>{" "}
+              <span className="text-sm text-ink-soft">(face value {formatMoney(ticket.faceValueCents)})</span>
+            </p>
+            {ticket.reserved ? (
+              <p className="font-bold text-navy">Reserved. Check back if the sale falls through.</p>
+            ) : user ? (
+              <RequestTicket ticketId={ticket.id} defaultName={user.name ?? ""} />
+            ) : (
+              <Link href="/signin" className="btn btn-outline">
+                Sign in to request
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

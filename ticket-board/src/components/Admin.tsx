@@ -56,18 +56,19 @@ export function AdminLogin() {
   );
 }
 
-export function AdminDelete({ kind, id }: { kind: "post" | "interest"; id: string }) {
+export function AdminAction({ kind, id }: { kind: "cancelDeal" | "removeListing"; id: string }) {
   const { error, run } = useAdminAction();
+  const label = kind === "cancelDeal" ? "Cancel deal" : "Remove listing";
 
-  const remove = () => {
-    if (window.confirm(`Delete this ${kind} for good?`)) void run("/admin/delete", { kind, id });
+  const go = () => {
+    if (window.confirm(`${label}?`)) void run("/admin/action", { kind, id });
   };
 
   return (
     <span className="inline-flex items-center gap-2">
       {error && <span className="error">{error}</span>}
-      <button type="button" className="btn btn-outline !py-1" onClick={remove}>
-        Delete {kind}
+      <button type="button" className="btn btn-outline !py-1" onClick={go}>
+        {label}
       </button>
     </span>
   );

@@ -3,10 +3,15 @@ import { Redis } from "@upstash/redis";
 
 // Generous on purpose: students on campus Wi-Fi can share one IP address.
 export const LIMITS = {
-  create: { max: 10, seconds: 600 },
-  interest: { max: 20, seconds: 600 },
-  reveal: { max: 40, seconds: 600 },
-  manage: { max: 30, seconds: 600 },
+  signinIp: { max: 5, seconds: 900 },
+  signinEmail: { max: 3, seconds: 900 },
+  listing: { max: 10, seconds: 600 },
+  request: { max: 20, seconds: 600 },
+  action: { max: 60, seconds: 600 },
+  chat: { max: 20, seconds: 60 },
+  read: { max: 90, seconds: 60 },
+  decide: { max: 30, seconds: 600 },
+  token: { max: 30, seconds: 600 },
   login: { max: 5, seconds: 900 },
   loginTotal: { max: 50, seconds: 3600 },
   admin: { max: 100, seconds: 600 },
