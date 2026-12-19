@@ -56,6 +56,9 @@ export async function enforceRateLimit(request: Request, bucket: Bucket): Promis
   await limit(bucket, hashIp(ipAddress(request) ?? "unknown"));
 }
 
+/** Limits one signed-in user (or any other private key such as a hashed email). */
+export const enforceKeyLimit = (bucket: Bucket, key: string) => limit(bucket, key);
+
 /** One shared counter for everybody, whatever address they come from. */
 export const enforceGlobalLimit = (bucket: Bucket) => limit(bucket, "everyone");
 
@@ -90,7 +93,10 @@ export function enforceSameOrigin(request: Request): void {
   }
 }
 
+/** Redis only ever sees a keyed hash, never an email address or a user id. */
+export const privateKey = (value: string): string => hashIp(value.toLowerCase());
+
 export function requireUuid(id: string): string {
-  if (!z.uuid().safeParse(id).success) throw new HttpError(404, "That post no longer exists.");
+  if (!z.uuid().safeParse(id).success) throw new HttpError(404, "Not found.");
   return id;
 }

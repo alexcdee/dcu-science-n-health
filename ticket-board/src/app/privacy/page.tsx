@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EXPIRY_DAYS, INSTAGRAM_URL } from "@/lib/config";
+import { INSTAGRAM_URL, MAX_ACTIVE_LISTINGS, RETENTION_DAYS } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Privacy · Ticket board" };
 
@@ -12,48 +12,64 @@ export default function PrivacyPage() {
 
       <h2>What is stored</h2>
       <ul>
-        <li>Your post: buying or selling, your email or phone number, and the dates.</li>
-        <li>If you say you are interested in a ticket: your email or phone number and the date.</li>
-        <li>A scrambled (hashed) copy of your private manage link, never the link itself.</li>
-        <li>For a few minutes, a scrambled form of your IP address, to limit spam.</li>
+        <li>Your email address and the name you give us, when you sign in (by emailed link, with no password).</li>
+        <li>
+          Each ticket you list: the event and date, the price and face value, and the name and email
+          the ticket was bought under.
+        </li>
+        <li>Each deal you take part in, its steps and times, and a log of who pressed which button.</li>
+        <li>Your chat messages. Only the other person in the deal can read them.</li>
+        <li>For a few minutes, a scrambled form of your IP address and email, to limit spam.</li>
       </ul>
+      <p>
+        We never take, see or store payment details, and never store ticket files, QR codes or
+        barcodes. You pay each other outside this site, and we only record what you tell us
+        happened.
+      </p>
 
       <h2>Why</h2>
       <p>
-        So that buyers and sellers can contact each other, because you ticked the box agreeing to
-        it, and to keep bots and spam off the board.
+        To let you resell a ticket safely and to let the committee check each listing against its
+        own ticket records, so the same ticket is not sold twice. You consent when you list a ticket
+        or open a chat.
       </p>
 
       <h2>Who can see it</h2>
       <ul>
-        <li>A poster&apos;s contact: anyone who presses Show contact and passes the human check.</li>
-        <li>An interested buyer&apos;s contact: only that seller and the board admin.</li>
+        <li>The public list shows only the event, date and price. No names or emails.</li>
+        <li>The other person in your deal sees your name and your messages, not your email.</li>
+        <li>
+          The committee sees every listing and deal, both people&apos;s names and emails, and the
+          deal status. They see chat messages only if someone reports a message in that chat.
+        </li>
+        <li>
+          The committee keeps a Google Sheet with one row per ticket (event, seller email, the
+          original holder&apos;s name and email, status, and the buyer once there is one).
+        </li>
       </ul>
       <p>
-        The site uses Vercel (hosting), Neon (database), Upstash (spam limits) and Cloudflare
-        Turnstile (human check), which process data on our behalf and may keep their own technical
-        logs and short-term backups.
+        The site uses Vercel (hosting), Neon (database), Google (Gmail, for sending emails), Ably (delivering live chat
+        messages), Google (the committee&apos;s Sheet), Upstash (spam limits) and Cloudflare
+        Turnstile (human check). They process data on our behalf and may keep technical logs.
       </p>
 
       <h2>For how long</h2>
       <p>
-        A post and its interested list disappear from the site {EXPIRY_DAYS} days after posting. A
-        daily clean-up then deletes them from the database, within about a day.
+        {RETENTION_DAYS} days after the event date we delete the ticket, its deals, all chat
+        messages and the audit log from the database, and blank the personal columns in the
+        committee&apos;s Sheet. This runs in a daily clean-up, so allow about a day. Accounts with
+        nothing left to show are deleted at the same time. Sign-in sessions last 30 days. A deal
+        that nobody finishes expires on its own (a reservation after 48 hours).
       </p>
 
       <h2>Getting it removed</h2>
-      <ul>
-        <li>Posters: open your private manage link and delete the post.</li>
-        <li>
-          Anyone else, or if you lost the link: message us on{" "}
-          <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer">
-            Instagram
-          </a>{" "}
-          with the contact you used. You can also ask for a copy of what we hold about you.
-        </li>
-      </ul>
       <p>
-        If you are unhappy with how your data is handled, you can complain to Ireland&apos;s Data
+        You can have up to {MAX_ACTIVE_LISTINGS} live listings. To have a listing, a deal or your
+        account removed earlier, or to ask for a copy of what we hold about you, message us on{" "}
+        <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer">
+          Instagram
+        </a>
+        . If you are unhappy with how your data is handled, you can complain to Ireland&apos;s Data
         Protection Commission.
       </p>
       <p>

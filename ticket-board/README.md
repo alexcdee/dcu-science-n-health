@@ -1,76 +1,91 @@
-# Ticket board
+# Ticket board v2
 
-A public board where people post that they are buying or selling a ticket. No user accounts and
-no payments. A separate Next.js app, served under `/tickets`; the society website in the parent
+Resale of tickets between students, with sign-in, private deals, live chat and committee
+checks. A separate Next.js app, served under `/tickets`; the society website in the parent
 folder is unaffected.
+
+**The site never handles money.** People pay each other off-site (Revolut and so on) and only
+press buttons to record what they say happened. Vercel Hobby is non-commercial, so keep it so.
+
+Setting up the accounts (Neon, Gmail, Ably, Google Sheets, Auth.js): see [SETUP-GUIDE.md](SETUP-GUIDE.md).
+
+## How a sale works
+
+1. Anyone signs in with an emailed link (any address, no password) and lists a ticket: event,
+   date, the name and email it was bought under, face value, price. A row is added to the
+   committee's Google Sheet straight away, as `Unverified`.
+2. The committee gets one email with **Accept** and **Reject** links (or uses `/tickets/committee`).
+   Only verified listings are shown. `REQUIRE_VERIFICATION=false` shows them at once.
+3. A signed-in buyer requests the ticket. That opens a private deal with chat.
+4. The seller accepts: reserved for 48 hours. Both press **Agree to sale**; the committee is
+   emailed both names and emails.
+5. Buyer **I've paid** → seller **I received payment and sent the ticket** → buyer **Got the
+   ticket** → `completed`. Either side can cancel before that. The same Sheet row is updated at
+   every step (matched on `ticket_id`).
+
+Deal states: `requested → reserved → agreed → paid → transferred → completed`, plus `cancelled`
+and `expired`. The rules are one table in `src/lib/deal-machine.ts`; every move is a single
+conditional `UPDATE` (`src/lib/deals-repo.ts`), and unique indexes in `db/schema.sql` stop a
+ticket being reserved twice or listed twice.
 
 ## Run it locally
 
-No accounts or keys needed. In one terminal:
-
 ```bash
 npm install
-npm run db:local
+npm run db:local          # terminal 1: in-memory Postgres, resets when stopped
 ```
-
-In a second:
 
 ```bash
-DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npm run dev
+# terminal 2
+export DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres
+npm run db:migrate
+AUTH_SECRET=any-long-random-string AUTH_URL=http://localhost:3000 \
+  COMMITTEE_NOTIFY_EMAILS=me@example.com npm run dev
 ```
 
-Open http://localhost:3000/tickets. The local database is in memory and resets when stopped.
-To try the admin page, also set `ADMIN_PASSWORD` and `SESSION_SECRET` (see `.env.example`).
+Open http://localhost:3000/tickets. Real sign-in needs the Gmail variables. To skip email while developing,
+make a session directly and paste the printed cookie into your browser's dev tools
+(Application → Cookies → localhost):
+
+```bash
+node scripts/dev-login.mjs me@example.com "My Name"
+```
+
+Use a different private window and email for the other side of a deal. Emails to the committee,
+the Sheet and Ably are skipped quietly when not configured (Sheet writes wait in the queue).
 
 ## Checks
 
 ```bash
-npm test
+npm test              # unit, database and route tests, 80% coverage gate
 npm run typecheck
 npm run lint
 npm run build
-npx playwright install chromium
-npm run test:e2e
 ```
 
-## Deploy (free tiers)
+Tests run against an in-process Postgres (PGlite), including the race where two buyers are
+accepted for one ticket at the same moment.
 
-1. **Vercel:** import this GitHub repository as a new project and set **Root Directory** to
-   `ticket-board`. The Hobby plan is for non-commercial use only.
-2. **Neon:** in the project, Storage → add Neon from the Marketplace. It sets `DATABASE_URL`.
-3. **Upstash:** add Upstash Redis from the Marketplace the same way.
-4. **Cloudflare Turnstile:** create a widget, add your Vercel domain to its hostnames, and set
-   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in Vercel.
-5. Set `ADMIN_PASSWORD`, `SESSION_SECRET` and `CRON_SECRET` in Vercel (see `.env.example`). Use a
-   randomly generated admin password: it unlocks every contact.
-6. Create the tables once, using the `DATABASE_URL` from Neon:
+## Behaviour worth knowing
 
-   ```bash
-   DATABASE_URL='paste-the-neon-url' npm run db:migrate
-   ```
+- **Expiry:** requests 7 days, reservations 48 hours, agreed/paid/transferred 7 days since the
+  last step. Hobby cron runs once a day, so every page that lists deals also expires overdue ones.
+- **Sheet:** the database is the truth. A failed Sheet write is retried 3 times, then queued in
+  `sheet_sync_queue` and retried by the daily cron. Two writes racing could land out of order for
+  a moment; the next change or cron run fixes the row. Looking up a row and appending are not
+  atomic, so two first writes for one ticket at the exact same moment could append twice.
+- **Chat:** plain text, 1000 characters, 20 messages a minute. With `ABLY_API_KEY` set, clients
+  get a one-hour token that can only *subscribe* to their own deal's channel, and the server
+  publishes after saving. Without it, the page polls every 5 seconds. Message text is never in
+  an email or a log. Committee sees text only after a message is reported.
+- **Retention:** 30 days after the event the daily cron blanks the personal columns in the
+  Sheet, then deletes the ticket (deals, messages and audit log cascade) and any orphaned account.
+  A ticket whose Sheet row could not be blanked is kept until the next run.
+- **Committee email links** open a confirm page; the decision needs a button press, so link
+  scanners cannot decide by accident. A visitor without a committee session picks their name
+  from `COMMITTEE_NOTIFY_EMAILS`, which is self-declared.
+- **v1 board removed:** the old posts, interest and contact-reveal pages and APIs are gone. Its
+  tables are left alone; the cron deletes any remaining expired posts.
+- Magic links are single-use. A mail scanner that opens the link first can use it up; ask for a new one.
 
-7. Redeploy, so the public Turnstile key is built in. The board is at
-   `https://your-project.vercel.app/tickets`; admin is at `/tickets/admin`.
-
-Then open the project's cron job settings in Vercel, run the job once and check it returns 200.
-If it does not, expired contacts stay in the database.
-
-If posting says "Too many requests" on the very first try, Upstash is not configured: the board
-refuses writes rather than run without a limit. The board also needs `SESSION_SECRET`, not just the admin page: without it,
-posting, interest and Show contact answer "not fully set up". Preview deployments also need the variables and a
-Turnstile hostname.
-
-## How it behaves
-
-- Posts expire after 3 days (`EXPIRY_DAYS` in `src/lib/config.ts`). A daily cron deletes them.
-- Rate limits are per IP address (`src/lib/ratelimit.ts`). Campus Wi-Fi can share one address,
-  so raise them if real users hit them.
-- The counter rises once per contact. That also means someone who already knows a contact could
-  tell whether it had registered, by submitting it and watching the number.
-- Contacts are not verified: someone can type an address that is not theirs.
-
-## Serving it on the main site's domain
-
-Not set up. A rewrite on the main site can forward `/tickets/*` here. If you add one, add that
-domain to the Turnstile widget and check that rate limiting still sees each visitor's own IP
-rather than the forwarding server's. Use the board's own domain for the admin page.
+Pages: `/tickets`, `/sell`, `/my`, `/deal/[id]`, `/committee`, `/admin`, `/privacy`.

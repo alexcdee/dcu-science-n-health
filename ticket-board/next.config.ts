@@ -6,8 +6,8 @@ const SECURITY_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 
-// The manage token is part of the URL, so it must never leak through a referrer
-// or end up in a search index. Later rules override earlier ones.
+// Committee decision links carry a signed token, and deal pages are private. Neither may
+// leak through a referrer or end up in a search index. Later rules override earlier ones.
 const PRIVATE_HEADERS = [
   { key: "Referrer-Policy", value: "no-referrer" },
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
@@ -22,8 +22,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
-      { source: "/manage/:token*", headers: PRIVATE_HEADERS },
-      { source: "/api/manage/:token*", headers: PRIVATE_HEADERS },
+      { source: "/decide/:token*", headers: PRIVATE_HEADERS },
+      { source: "/deal/:id*", headers: PRIVATE_HEADERS },
+      { source: "/committee", headers: PRIVATE_HEADERS },
       { source: "/admin", headers: PRIVATE_HEADERS },
     ];
   },

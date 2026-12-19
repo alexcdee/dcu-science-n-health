@@ -8,7 +8,7 @@ export type Db = {
 
 let pool: Pool | undefined;
 
-export function getDb(): Db {
+export function getPool(): Pool {
   if (!pool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL is not set");
@@ -21,5 +21,7 @@ export function getDb(): Db {
     pool.on("error", (error) => console.error("Database pool error:", error.message));
     attachDatabasePool(pool);
   }
-  return pool as unknown as Db;
+  return pool;
 }
+
+export const getDb = (): Db => getPool() as unknown as Db;
