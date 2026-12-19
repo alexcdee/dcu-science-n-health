@@ -68,6 +68,8 @@ export const decideTokenSchema = z.object({
   token: z.string().max(600),
   by: email.optional(),
 });
+export const removeSchema = z.object({ ticketId: z.uuid("Invalid request.") });
+
 export const decideSchema = z.object({
   ticketId: z.uuid("Invalid request."),
   decision: z.enum(["verified", "rejected"], "Invalid request."),

@@ -1,10 +1,10 @@
-import * as Ably from "ably";
+import { createHttpClient } from "@ably/pubsub-server";
 import type { ChatMessage } from "./chat-repo";
 
 export const ablyConfigured = () => !!process.env.ABLY_API_KEY;
 export const dealChannel = (dealId: string) => `deal:${dealId}`;
 
-const rest = () => new Ably.Rest({ key: process.env.ABLY_API_KEY, httpRequestTimeout: 4000 });
+const rest = () => createHttpClient({ key: process.env.ABLY_API_KEY, httpRequestTimeout: 4000 });
 
 /** Best effort: the message is already saved, and clients re-sync from the database anyway. */
 export async function publishMessage(dealId: string, message: ChatMessage): Promise<void> {

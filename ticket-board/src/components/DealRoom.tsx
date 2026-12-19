@@ -1,6 +1,6 @@
 "use client";
 
-import type { TokenRequest } from "ably";
+import type { TokenRequest } from "@ably/pubsub-device";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { callApi, getApi } from "@/lib/api-client";
@@ -93,8 +93,8 @@ export function Chat(props: { dealId: string; role: Role; initial: ChatMessage[]
       try {
         const first = await getApi<{ mode: "ably" | "poll" }>(`/deals/${dealId}/ably-token`);
         if (first.mode !== "ably" || cancelled) return;
-        const Ably = await import("ably");
-        const client = new Ably.Realtime({
+        const { createClient } = await import("@ably/pubsub-device");
+        const client = createClient({
           authCallback: (_params, callback) => {
             getApi<{ tokenRequest: TokenRequest }>(`/deals/${dealId}/ably-token`).then(
               (data) => callback(null, data.tokenRequest),
