@@ -1,4 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
+import type { Db } from "@/lib/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "./helpers/db";
 import { addUser } from "./helpers/seed";
@@ -28,6 +29,8 @@ vi.mock("@/auth", () => ({
 import * as nextauth from "@/app/api/auth/[...nextauth]/route";
 import * as adminAction from "@/app/api/admin/action/route";
 import * as committeeDecide from "@/app/api/committee/decide/route";
+import * as committeeRemove from "@/app/api/committee/remove/route";
+import { listActive } from "@/lib/committee-repo";
 import * as exportCsv from "@/app/api/committee/export/route";
 import * as cron from "@/app/api/cron/expire/route";
 import * as action from "@/app/api/deals/[id]/action/route";
@@ -171,6 +174,21 @@ describe("committee decisions", () => {
       as(user);
       expect((await committeeDecide.POST(request({ ticketId: created.data.id, decision: "verified" }))).status).toBe(user ? 403 : 401);
     }
+  });
+
+  it("only the committee can remove a listing, which also cancels its open deal", async () => {
+    const { ticketId, dealId } = await dealBetween();
+    for (const user of [seller, buyer, null]) {
+      as(user);
+      expect((await committeeRemove.POST(request({ ticketId }))).status).toBe(user ? 403 : 401);
+    }
+    as(committee);
+    expect((await listActive(mocks.db as Db)).map((row) => row.id)).toEqual([ticketId]);
+    expect((await committeeRemove.POST(request({ ticketId }))).status).toBe(200);
+    expect(await listActive(mocks.db as Db)).toEqual([]);
+    expect((await pg.query("SELECT status FROM deals WHERE id = $1", [dealId])).rows[0]).toEqual({ status: "cancelled" });
+    expect((await committeeRemove.POST(request({ ticketId }))).status).toBe(404);
+    expect((await committeeRemove.POST(request({ ticketId: "nope" }))).status).toBe(400);
   });
 
   it("first email-link decision wins and the second sees who handled it", async () => {

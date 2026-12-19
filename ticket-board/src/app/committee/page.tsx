@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CommitteeButtons } from "@/components/CommitteeButtons";
-import { listAllDeals, listPending } from "@/lib/committee-repo";
+import { CommitteeRemove } from "@/components/CommitteeRemove";
+import { listActive, listAllDeals, listPending } from "@/lib/committee-repo";
 import { getDb } from "@/lib/db";
 import { STATUS_LABEL } from "@/lib/deal-machine";
 import { expireOverdue } from "@/lib/expiry";
@@ -18,7 +19,7 @@ export default async function CommitteePage() {
   }
   const db = getDb();
   await expireOverdue(db);
-  const [pending, deals] = await Promise.all([listPending(db), listAllDeals(db)]);
+  const [pending, active, deals] = await Promise.all([listPending(db), listActive(db), listAllDeals(db)]);
 
   return (
     <div className="grid gap-8">
@@ -35,6 +36,20 @@ export default async function CommitteePage() {
               Seller {ticket.sellerEmail} · original holder {ticket.holderName}
             </p>
             <CommitteeButtons ticketId={ticket.id} />
+          </div>
+        ))}
+      </section>
+
+      <section className="grid gap-3">
+        <h2 className="text-2xl">Listings on the board ({active.length})</h2>
+        <p className="text-ink-soft">Remove an old or mistaken listing. Its open deals are cancelled.</p>
+        {active.map((ticket) => (
+          <div key={ticket.id} className="card flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">
+              <strong>{ticket.event}</strong> · {formatDate(ticket.eventDate)} · {formatMoney(ticket.askingCents)} ·{" "}
+              {ticket.sellerEmail} · {ticket.verification}
+            </p>
+            <CommitteeRemove ticketId={ticket.id} />
           </div>
         ))}
       </section>

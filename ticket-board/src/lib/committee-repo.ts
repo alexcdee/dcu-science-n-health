@@ -30,6 +30,26 @@ export async function listPending(db: Db): Promise<DecisionTicket[]> {
   }));
 }
 
+export type ActiveListing = {
+  id: string; event: string; eventDate: string; sellerEmail: string; askingCents: number; verification: string;
+};
+
+/** Every listing still on the board, so the committee can take down old or mistaken ones. */
+export async function listActive(db: Db): Promise<ActiveListing[]> {
+  const { rows } = await db.query<{
+    id: string; event: string; event_date: string; email: string; asking_cents: number; verification: string;
+  }>(
+    `SELECT t.id, t.event, t.event_date::text AS event_date, u.email, t.asking_cents, t.verification
+     FROM tickets t JOIN users u ON u.id = t.seller_id
+     WHERE t.listing_state = 'active'
+     ORDER BY t.created_at DESC LIMIT 200`,
+  );
+  return rows.map((row) => ({
+    id: row.id, event: row.event, eventDate: row.event_date, sellerEmail: row.email,
+    askingCents: row.asking_cents, verification: row.verification,
+  }));
+}
+
 // A cell that starts with one of these would run as a formula in Excel or Sheets.
 const csvCell = (value: string | number | boolean | null): string => {
   const text = value === null ? "" : String(value);
