@@ -48,8 +48,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
       <div className="card grid gap-2">
         <h1 className="text-2xl">{deal.event}</h1>
         <p className="text-ink-soft">
-          {formatDate(deal.eventDate)} · {formatMoney(deal.askingCents)} (face value{" "}
-          {formatMoney(deal.faceValueCents)})
+          {formatDate(deal.eventDate)} · {formatMoney(deal.askingCents)}
         </p>
         <p>
           <strong>Status: {STATUS_LABEL[deal.status]}</strong>

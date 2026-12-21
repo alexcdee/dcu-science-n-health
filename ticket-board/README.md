@@ -12,7 +12,7 @@ Setting up the accounts (Neon, Gmail, Ably, Google Sheets, Auth.js): see [SETUP-
 ## How a sale works
 
 1. Anyone signs in with an emailed link (any address, no password) and lists a ticket: event,
-   date, the name and email it was bought under, face value, price. A row is added to the
+   date, the name and email it was bought under, and their price (sellers can change it while the listing is live). A row is added to the
    committee's Google Sheet straight away, as `Unverified`.
 2. The committee gets one email with **Accept** and **Reject** links (or uses `/tickets/committee`).
    Only verified listings are shown. `REQUIRE_VERIFICATION=false` shows them at once.

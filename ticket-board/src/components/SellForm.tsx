@@ -8,7 +8,7 @@ import { ConsentBox } from "./ConsentBox";
 import { Turnstile } from "./Turnstile";
 import { ErrorLine, useCall } from "./useCall";
 
-const empty = { yourName: "", event: "", eventDate: "", holderName: "", holderEmail: "", faceValue: "", askingPrice: "" };
+const empty = { yourName: "", event: "", eventDate: "", holderName: "", holderEmail: "", askingPrice: "" };
 
 export function SellForm({ defaultName }: { defaultName: string }) {
   const router = useRouter();
@@ -54,10 +54,7 @@ export function SellForm({ defaultName }: { defaultName: string }) {
       {field("eventDate", "Event date", { type: "date" })}
       {field("holderName", "Name the ticket was bought under", { maxLength: MAX_NAME_LENGTH })}
       {field("holderEmail", "Email the ticket was bought under", { type: "email" })}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {field("faceValue", "Face value (€)", { inputMode: "decimal", placeholder: "25.00" })}
-        {field("askingPrice", "Your price (€)", { inputMode: "decimal", placeholder: "25.00" })}
-      </div>
+      {field("askingPrice", "Your price (€)", { inputMode: "decimal", placeholder: "25.00" })}
       <ConsentBox checked={consent} onChange={setConsent}>
         I agree that these details are stored, shown to the committee, and copied to their Google Sheet.
       </ConsentBox>

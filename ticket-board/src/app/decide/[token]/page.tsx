@@ -31,7 +31,7 @@ export default async function DecidePage({ params }: { params: Promise<{ token: 
       </p>
       <p className="text-sm">
         Seller {ticket.sellerEmail} · original holder {ticket.holderName} · asking{" "}
-        {formatMoney(ticket.askingCents)} (face {formatMoney(ticket.faceValueCents)})
+        {formatMoney(ticket.askingCents)}
       </p>
       {handled ? (
         <p>

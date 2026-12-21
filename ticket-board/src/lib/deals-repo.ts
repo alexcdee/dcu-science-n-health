@@ -34,7 +34,6 @@ export type DealRecord = {
   completedAt: string | null;
   event: string;
   eventDate: string;
-  faceValueCents: number;
   askingCents: number;
 };
 
@@ -57,7 +56,6 @@ type DealRow = {
   completed_at: Date | null;
   event: string;
   event_date: string;
-  face_value_cents: number;
   asking_cents: number;
 };
 
@@ -66,7 +64,7 @@ export const DEAL_SELECT = `
          d.reported_at, d.created_at, d.updated_at, d.completed_at,
          t.seller_id, s.name AS seller_name, s.email AS seller_email,
          d.buyer_id, b.name AS buyer_name, b.email AS buyer_email,
-         t.event, t.event_date::text AS event_date, t.face_value_cents, t.asking_cents
+         t.event, t.event_date::text AS event_date, t.asking_cents
   FROM deals d
   JOIN tickets t ON t.id = d.ticket_id
   JOIN users s ON s.id = t.seller_id
@@ -91,7 +89,6 @@ export const toDealRecord = (row: DealRow): DealRecord => ({
   completedAt: row.completed_at?.toISOString() ?? null,
   event: row.event,
   eventDate: row.event_date,
-  faceValueCents: row.face_value_cents,
   askingCents: row.asking_cents,
 });
 

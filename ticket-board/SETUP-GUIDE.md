@@ -223,7 +223,7 @@ account", which is a robot Google user that only you control.
    | D1 | `seller_email` |
    | E1 | `original_holder_name` |
    | F1 | `original_holder_email` |
-   | G1 | `face_value` |
+   | G1 | `asking_price` |
    | H1 | `verification` |
    | I1 | `deal_status` |
    | J1 | `new_owner_name` |
@@ -234,7 +234,7 @@ account", which is a robot Google user that only you control.
    | O1 | `decided_at` |
 
    Tip: copy this line and paste it into A1, Google splits it across cells by the tabs:
-   `ticket_id	event	listed_at	seller_email	original_holder_name	original_holder_email	face_value	verification	deal_status	new_owner_name	new_owner_email	completed_at	last_updated	decided_by	decided_at`
+   `ticket_id	event	listed_at	seller_email	original_holder_name	original_holder_email	asking_price	verification	deal_status	new_owner_name	new_owner_email	completed_at	last_updated	decided_by	decided_at`
    If it all lands in one cell, type them by hand. The order matters: the site writes by column position. The last two columns record which committee member verified or rejected the listing, and when.
    Do not put anything else in column A, and do not sort or delete rows the site created.
 4. **Share it with the robot:** click **Share** (top right), paste the service account email from
@@ -329,8 +329,6 @@ Copy the output (about 44 characters) and add it in Vercel as `AUTH_SECRET`.
 3. `REQUIRE_VERIFICATION` = `true` (recommended). New listings stay hidden until the committee
    presses Accept/Verify. Set it to `false` only if you want listings public immediately (the
    Sheet row and committee email still happen).
-4. `FACE_VALUE_CAP` = `true` (recommended, and also the default). It refuses a price above the
-   ticket's face value. Set `false` to allow it.
 
 ### 5d. Choose the admin and cron secrets
 
@@ -383,7 +381,6 @@ refuses sign-in and posting with "Too many requests" on the very first try.
 | `COMMITTEE_NOTIFY_EMAILS` | You decide | `a@example.com,b@example.com` | No (but private) |
 | `COMMITTEE_EMAIL` | You decide (optional) | `committee@example.com` | No (but private) |
 | `REQUIRE_VERIFICATION` | You decide | `true` | No |
-| `FACE_VALUE_CAP` | You decide | `true` | No |
 | `ABLY_API_KEY` | Ably, API Keys (optional) | `abc123.def456:FakeSecretPart` | **Yes** |
 | `GOOGLE_SHEET_ID` | The Sheet's address bar | `1AbCdEfGhIjKlMnOpQrStUvWxYz` | No |
 | `GOOGLE_SHEET_TAB` | The tab's name | `Tickets` | No |
@@ -398,7 +395,7 @@ refuses sign-in and posting with "Too many requests" on the very first try.
 | `CRON_SECRET` | You generate (same as 5a) | `b25lLW1vcmUtZmFrZS1zZWNyZXQ=` | **Yes** |
 
 Required for a real launch: everything except `COMMITTEE_EMAIL`, `ABLY_API_KEY`, `GOOGLE_SHEET_TAB`,
-`REQUIRE_VERIFICATION` and `FACE_VALUE_CAP` (those have safe defaults). Without the Google values
+`REQUIRE_VERIFICATION` (that has a safe default). Without the Google values
 nothing is lost: rows wait in a queue and are written once you add them.
 
 ---
@@ -424,7 +421,7 @@ verify. Everything below happens at `https://YOUR-SITE/tickets`.
    check, click **Email me a link**. Open the email (check spam), click the link. You should land
    back on the site signed in ("Sign out" appears at the top).
 2. **List a ticket.** Click **Sell a ticket**. Fill in: your name, event `Test Ball`, a future
-   date, original holder name and email (any), face value `10`, price `10`. Tick the consent
+   date, original holder name and email (any), price `10`. Tick the consent
    box and click **List ticket**.
 3. **Check the Sheet.** Open the Google Sheet. Within a few seconds a new row appears under the
    headings, with `verification` = **Unverified** and `deal_status` = **None**.

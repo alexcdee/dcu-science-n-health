@@ -30,7 +30,7 @@ export default async function CommitteePage() {
           <div key={ticket.id} className="card grid gap-2">
             <p>
               <strong>{ticket.event}</strong> · {formatDate(ticket.eventDate)} · asking{" "}
-              {formatMoney(ticket.askingCents)} (face {formatMoney(ticket.faceValueCents)})
+              {formatMoney(ticket.askingCents)}
             </p>
             <p className="text-sm">
               Seller {ticket.sellerEmail} · original holder {ticket.holderName}
