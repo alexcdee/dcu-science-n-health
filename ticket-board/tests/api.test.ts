@@ -31,6 +31,7 @@ import * as adminAction from "@/app/api/admin/action/route";
 import * as committeeDecide from "@/app/api/committee/decide/route";
 import * as committeeRemove from "@/app/api/committee/remove/route";
 import { listActive } from "@/lib/committee-repo";
+import * as priceRoute from "@/app/api/listings/[id]/price/route";
 import * as exportCsv from "@/app/api/committee/export/route";
 import * as cron from "@/app/api/cron/expire/route";
 import * as action from "@/app/api/deals/[id]/action/route";
@@ -60,7 +61,7 @@ const flush = async () => {
 
 const listing = {
   yourName: "Sally Seller", event: "Science Ball", eventDate: "2099-05-01", holderName: "Holder",
-  holderEmail: "holder@example.com", faceValue: "25", askingPrice: "25", consent: true, turnstileToken: "ok",
+  holderEmail: "holder@example.com", askingPrice: "25", consent: true, turnstileToken: "ok",
 };
 
 let pg: PGlite;
@@ -85,7 +86,6 @@ beforeEach(async () => {
   vi.stubEnv("AUTH_URL", "https://example.test");
   vi.stubEnv("COMMITTEE_NOTIFY_EMAILS", "committee@dcu.ie,other@dcu.ie");
   vi.stubEnv("REQUIRE_VERIFICATION", "");
-  vi.stubEnv("FACE_VALUE_CAP", "");
   vi.stubEnv("ABLY_API_KEY", "");
   vi.stubEnv("ADMIN_PASSWORD", "a-long-admin-password");
   vi.stubEnv("SESSION_SECRET", "a-long-session-secret");
@@ -132,14 +132,11 @@ describe("listings", () => {
     expect((await json(await publicList.GET())).data).toHaveLength(1);
   });
 
-  it("rejects duplicates, prices above face value, anonymous users and cross-site posts", async () => {
+  it("rejects duplicates, anonymous users and cross-site posts", async () => {
     await listings.POST(request(listing));
     const duplicate = await listings.POST(request({ ...listing, holderEmail: "HOLDER@example.com", event: "science ball" }));
     expect(duplicate.status).toBe(409);
-    const dear = await listings.POST(request({ ...listing, event: "Other", askingPrice: "26" }));
-    expect(dear.status).toBe(400);
-    vi.stubEnv("FACE_VALUE_CAP", "false");
-    expect((await listings.POST(request({ ...listing, event: "Other", askingPrice: "26" }))).status).toBe(200);
+    expect((await listings.POST(request({ ...listing, event: "Other", askingPrice: "99" }))).status).toBe(200);
     expect((await listings.POST(request(listing, { origin: "https://evil.example" }))).status).toBe(403);
     as(null);
     expect((await listings.POST(request(listing))).status).toBe(401);
@@ -154,7 +151,7 @@ describe("listings", () => {
   });
 
   it("validates input", async () => {
-    for (const bad of [{ eventDate: "2001-01-01" }, { faceValue: "free" }, { holderEmail: "nope" }, { consent: false }]) {
+    for (const bad of [{ eventDate: "2001-01-01" }, { askingPrice: "free" }, { holderEmail: "nope" }, { consent: false }]) {
       expect((await listings.POST(request({ ...listing, ...bad }))).status).toBe(400);
     }
     expect((await listings.POST(request("{not json"))).status).toBe(400);
@@ -189,6 +186,23 @@ describe("committee decisions", () => {
     expect((await pg.query("SELECT status FROM deals WHERE id = $1", [dealId])).rows[0]).toEqual({ status: "cancelled" });
     expect((await committeeRemove.POST(request({ ticketId }))).status).toBe(404);
     expect((await committeeRemove.POST(request({ ticketId: "nope" }))).status).toBe(400);
+  });
+
+  it("only the seller can change the price, and not while a deal is open", async () => {
+    const { ticketId } = await dealBetween();
+    const price = (askingPrice: string) => priceRoute.POST(request({ askingPrice }), ctx(ticketId));
+    for (const user of [buyer, null]) {
+      as(user);
+      expect((await price("10")).status).toBe(user ? 404 : 401);
+    }
+    as(seller);
+    expect((await price("10")).status).toBe(409);
+    await pg.query("UPDATE deals SET status = 'cancelled'");
+    expect((await price("free")).status).toBe(400);
+    expect((await price("40.50")).status).toBe(200);
+    expect((await pg.query("SELECT asking_cents FROM tickets")).rows).toEqual([{ asking_cents: 4050 }]);
+    await pg.query("UPDATE tickets SET listing_state = 'removed'");
+    expect((await price("5")).status).toBe(404);
   });
 
   it("first email-link decision wins and the second sees who handled it", async () => {

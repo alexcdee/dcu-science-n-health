@@ -155,7 +155,6 @@ describe("listings", () => {
         eventDate: "2099-01-01",
         holderName: "x",
         holderEmail: "holder@example.com",
-        faceValueCents: 1,
         askingCents: 1,
       }),
     ).rejects.toMatchObject({ status: 409 });

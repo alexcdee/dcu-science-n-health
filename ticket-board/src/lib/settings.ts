@@ -8,7 +8,6 @@ const list = (value: string | undefined): string[] =>
 const enabledByDefault = (name: string) => process.env[name]?.trim().toLowerCase() !== "false";
 
 export const requireVerification = () => enabledByDefault("REQUIRE_VERIFICATION");
-export const faceValueCap = () => enabledByDefault("FACE_VALUE_CAP");
 
 /** Also the committee allowlist for sign-in roles. */
 export const committeeNotifyEmails = () => list(process.env.COMMITTEE_NOTIFY_EMAILS);

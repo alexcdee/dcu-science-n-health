@@ -5,7 +5,7 @@ import type { Db } from "./db";
 /** Column order of the committee Google Sheet. Row 1 of the tab must hold these headings. */
 export const SHEET_COLUMNS = [
   "ticket_id", "event", "listed_at", "seller_email", "original_holder_name",
-  "original_holder_email", "face_value", "verification", "deal_status", "new_owner_name",
+  "original_holder_email", "asking_price", "verification", "deal_status", "new_owner_name",
   "new_owner_email", "completed_at", "last_updated", "decided_by", "decided_at",
 ] as const;
 
@@ -40,7 +40,7 @@ type Row = {
   seller_email: string;
   holder_name: string;
   holder_email: string;
-  face_value_cents: number;
+  asking_cents: number;
   verification: string;
   deal_status: string | null;
   buyer_name: string | null;
@@ -60,7 +60,7 @@ const euros = (cents: number) => (cents / 100).toFixed(2);
 export async function buildRow(db: Db, ticketId: string): Promise<string[] | null> {
   const { rows } = await db.query<Row>(
     `SELECT t.id, t.event, t.created_at, s.email AS seller_email, t.holder_name, t.holder_email,
-            t.face_value_cents, t.verification, d.status AS deal_status,
+            t.asking_cents, t.verification, d.status AS deal_status,
             b.name AS buyer_name, b.email AS buyer_email, d.completed_at,
             t.event_date < current_date - $2::int AS past_retention, t.decided_by, t.decided_at
      FROM tickets t
@@ -86,7 +86,7 @@ export async function buildRow(db: Db, ticketId: string): Promise<string[] | nul
     person(row.seller_email),
     person(row.holder_name),
     person(row.holder_email),
-    euros(row.face_value_cents),
+    euros(row.asking_cents),
     VERIFICATION_LABEL[row.verification] ?? row.verification,
     row.deal_status ? (DEAL_LABEL[row.deal_status] ?? "None") : "None",
     hasOwner ? person(row.buyer_name) : "",

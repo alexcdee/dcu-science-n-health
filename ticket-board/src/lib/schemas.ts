@@ -42,11 +42,12 @@ export const listingSchema = z.object({
   eventDate,
   holderName: name,
   holderEmail: email,
-  faceValue: money,
   askingPrice: money,
   consent: z.literal(true, "Please tick the consent box."),
   turnstileToken,
 });
+
+export const priceSchema = z.object({ askingPrice: money });
 
 export const requestSchema = z.object({ name, turnstileToken });
 

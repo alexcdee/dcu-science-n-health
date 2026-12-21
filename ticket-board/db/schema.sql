@@ -66,7 +66,6 @@ CREATE TABLE IF NOT EXISTS tickets (
   event_date         date NOT NULL,
   holder_name        text NOT NULL CHECK (char_length(holder_name) BETWEEN 1 AND 100),
   holder_email       text NOT NULL CHECK (char_length(holder_email) <= 254),
-  face_value_cents   integer NOT NULL CHECK (face_value_cents >= 0),
   asking_cents       integer NOT NULL CHECK (asking_cents >= 0),
   -- 'removed' covers rejected by the committee and removed by admin.
   listing_state      text NOT NULL DEFAULT 'active' CHECK (listing_state IN ('active', 'completed', 'removed')),
@@ -81,6 +80,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS tickets_one_live_per_ticket
   ON tickets (lower(holder_email), lower(event))
   WHERE listing_state IN ('active', 'completed');
 CREATE INDEX IF NOT EXISTS tickets_seller_idx ON tickets (seller_id);
+-- The face value is no longer collected: sellers set any price.
+ALTER TABLE tickets DROP COLUMN IF EXISTS face_value_cents;
 
 CREATE TABLE IF NOT EXISTS deals (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),

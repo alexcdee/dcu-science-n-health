@@ -1,5 +1,6 @@
 import { MAX_ACTIVE_LISTINGS } from "./config";
 import { cancelOpenDeals } from "./deals-repo";
+import { OPEN_STATUSES } from "./deal-machine";
 import type { Db } from "./db";
 import { HttpError } from "./http";
 
@@ -9,7 +10,6 @@ export type NewTicket = {
   eventDate: string;
   holderName: string;
   holderEmail: string;
-  faceValueCents: number;
   askingCents: number;
 };
 
@@ -18,7 +18,6 @@ export type PublicTicket = {
   id: string;
   event: string;
   eventDate: string;
-  faceValueCents: number;
   askingCents: number;
   reserved: boolean;
 };
@@ -35,9 +34,9 @@ export async function createTicket(db: Db, input: NewTicket): Promise<string> {
     const { rows } = await db.query<{ id: string }>(
       `WITH ins AS (
          INSERT INTO tickets (seller_id, event, event_date, holder_name, holder_email,
-                              face_value_cents, asking_cents)
-         SELECT $1::uuid, $2::text, $3::date, $4::text, $5::text, $6::int, $7::int
-         WHERE (SELECT count(*) FROM tickets WHERE seller_id = $1 AND listing_state = 'active') < $8
+                              asking_cents)
+         SELECT $1::uuid, $2::text, $3::date, $4::text, $5::text, $6::int
+         WHERE (SELECT count(*) FROM tickets WHERE seller_id = $1 AND listing_state = 'active') < $7
          RETURNING id
        ), logged AS (
          INSERT INTO deal_events (ticket_id, actor, type) SELECT id, 'seller:' || $1::text, 'list' FROM ins
@@ -49,7 +48,6 @@ export async function createTicket(db: Db, input: NewTicket): Promise<string> {
         input.eventDate,
         input.holderName,
         input.holderEmail,
-        input.faceValueCents,
         input.askingCents,
         MAX_ACTIVE_LISTINGS,
       ],
@@ -71,11 +69,10 @@ export async function listPublic(db: Db, requireVerification: boolean): Promise<
     id: string;
     event: string;
     event_date: string;
-    face_value_cents: number;
     asking_cents: number;
     reserved: boolean;
   }>(
-    `SELECT t.id, t.event, t.event_date::text AS event_date, t.face_value_cents, t.asking_cents,
+    `SELECT t.id, t.event, t.event_date::text AS event_date, t.asking_cents,
             EXISTS (SELECT 1 FROM deals d WHERE d.ticket_id = t.id
                     AND d.status IN ('reserved', 'agreed', 'paid', 'transferred')) AS reserved
      FROM tickets t
@@ -88,7 +85,6 @@ export async function listPublic(db: Db, requireVerification: boolean): Promise<
     id: row.id,
     event: row.event,
     eventDate: row.event_date,
-    faceValueCents: row.face_value_cents,
     askingCents: row.asking_cents,
     reserved: row.reserved,
   }));
@@ -101,13 +97,12 @@ export async function listMine(db: Db, userId: string): Promise<MyListing[]> {
     id: string;
     event: string;
     event_date: string;
-    face_value_cents: number;
     asking_cents: number;
     verification: string;
     listing_state: string;
     reserved: boolean;
   }>(
-    `SELECT t.id, t.event, t.event_date::text AS event_date, t.face_value_cents, t.asking_cents,
+    `SELECT t.id, t.event, t.event_date::text AS event_date, t.asking_cents,
             t.verification, t.listing_state,
             EXISTS (SELECT 1 FROM deals d WHERE d.ticket_id = t.id
                     AND d.status IN ('reserved', 'agreed', 'paid', 'transferred')) AS reserved
@@ -118,7 +113,6 @@ export async function listMine(db: Db, userId: string): Promise<MyListing[]> {
     id: row.id,
     event: row.event,
     eventDate: row.event_date,
-    faceValueCents: row.face_value_cents,
     askingCents: row.asking_cents,
     reserved: row.reserved,
     verification: row.verification,
@@ -161,6 +155,30 @@ export async function decideListing(
   };
 }
 
+/** The seller may change the price while the listing is live, but not under a buyer who is mid-deal. */
+export async function setAskingPrice(db: Db, ticketId: string, sellerId: string, askingCents: number): Promise<void> {
+  const open = OPEN_STATUSES.map((status) => `'${status}'`).join(", ");
+  const { rows } = await db.query<{ id: string }>(
+    `WITH changed AS (
+       UPDATE tickets SET asking_cents = $3
+       WHERE id = $1 AND seller_id = $2 AND listing_state = 'active'
+         AND NOT EXISTS (SELECT 1 FROM deals WHERE ticket_id = $1 AND status IN (${open}))
+       RETURNING id
+     ), logged AS (
+       INSERT INTO deal_events (ticket_id, actor, type) SELECT id, 'seller:' || $2::text, 'price' FROM changed
+     )
+     SELECT id FROM changed`,
+    [ticketId, sellerId, askingCents],
+  );
+  if (rows[0]) return;
+  const { rows: mine } = await db.query<{ listing_state: string }>(
+    "SELECT listing_state FROM tickets WHERE id = $1 AND seller_id = $2",
+    [ticketId, sellerId],
+  );
+  if (mine[0]?.listing_state !== "active") throw new HttpError(404, "That listing is not active.");
+  throw new HttpError(409, "A buyer has an open deal on this ticket. Cancel the deal first, then change the price.");
+}
+
 /** Admin removal. A completed sale stays on record. */
 export async function removeListing(db: Db, ticketId: string, actor: string): Promise<void> {
   const { rows } = await db.query<{ id: string }>(
@@ -182,7 +200,6 @@ export type DecisionTicket = {
   eventDate: string;
   sellerEmail: string;
   holderName: string;
-  faceValueCents: number;
   askingCents: number;
   verification: string;
   decidedBy: string | null;
@@ -196,14 +213,13 @@ export async function getTicketForDecision(db: Db, ticketId: string): Promise<De
     event_date: string;
     email: string;
     holder_name: string;
-    face_value_cents: number;
     asking_cents: number;
     verification: string;
     decided_by: string | null;
     decided_at: Date | null;
   }>(
     `SELECT t.id, t.event, t.event_date::text AS event_date, u.email, t.holder_name,
-            t.face_value_cents, t.asking_cents, t.verification, t.decided_by, t.decided_at
+            t.asking_cents, t.verification, t.decided_by, t.decided_at
      FROM tickets t JOIN users u ON u.id = t.seller_id WHERE t.id = $1`,
     [ticketId],
   );
@@ -215,7 +231,6 @@ export async function getTicketForDecision(db: Db, ticketId: string): Promise<De
         eventDate: row.event_date,
         sellerEmail: row.email,
         holderName: row.holder_name,
-        faceValueCents: row.face_value_cents,
         askingCents: row.asking_cents,
         verification: row.verification,
         decidedBy: row.decided_by,

@@ -48,8 +48,7 @@ export default async function TicketsPage() {
               <p className="text-sm text-ink-soft">{formatDate(ticket.eventDate)}</p>
             </div>
             <p>
-              <strong>{formatMoney(ticket.askingCents)}</strong>{" "}
-              <span className="text-sm text-ink-soft">(face value {formatMoney(ticket.faceValueCents)})</span>
+              <strong>{formatMoney(ticket.askingCents)}</strong>
             </p>
             {ticket.reserved ? (
               <p className="font-bold text-navy">Reserved. Check back if the sale falls through.</p>

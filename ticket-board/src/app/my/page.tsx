@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { EditPrice } from "@/components/EditPrice";
 import { getDb } from "@/lib/db";
 import { STATUS_LABEL } from "@/lib/deal-machine";
 import { listDealsFor } from "@/lib/deals-repo";
 import { expireOverdue } from "@/lib/expiry";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { currentUser } from "@/lib/session";
 import { requireVerification } from "@/lib/settings";
 import { listMine } from "@/lib/tickets-repo";
@@ -38,7 +39,9 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<{
           <div key={listing.id} className="card flex flex-wrap items-center justify-between gap-2">
             <span>
               <strong>{listing.event}</strong> · {formatDate(listing.eventDate)}
+              {listing.listingState !== "active" && ` · ${formatMoney(listing.askingCents)}`}
             </span>
+            {listing.listingState === "active" && <EditPrice ticketId={listing.id} currentCents={listing.askingCents} />}
             <span className="flex gap-2">
               <span className={badge}>
                 {listing.listingState === "active" ? listing.verification : listing.listingState}

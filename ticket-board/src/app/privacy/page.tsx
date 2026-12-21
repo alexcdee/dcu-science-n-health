@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Your email address and the name you give us, when you sign in (by emailed link, with no password).</li>
         <li>
-          Each ticket you list: the event and date, the price and face value, and the name and email
+          Each ticket you list: the event and date, the price, and the name and email
           the ticket was bought under.
         </li>
         <li>Each deal you take part in, its steps and times, and a log of who pressed which button.</li>

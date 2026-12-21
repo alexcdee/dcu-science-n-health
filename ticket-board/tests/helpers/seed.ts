@@ -25,7 +25,6 @@ export async function addTicket(
     eventDate: "2099-01-01",
     holderName: "Holder Name",
     holderEmail: `holder${Math.random()}@example.com`,
-    faceValueCents: 2500,
     askingCents: 2500,
     ...overrides,
   });
