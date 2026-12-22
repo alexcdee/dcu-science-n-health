@@ -1,5 +1,9 @@
 export const BASE_PATH = "/tickets";
 export const INSTAGRAM_URL = "https://www.instagram.com/scienceandhealth.dcu/";
+/** Opens a direct message to the society, where users report problems with the site. */
+export const REPORT_ISSUE_URL = "https://ig.me/m/scienceandhealth.dcu";
+/** Shown to every visitor, so it is the society inbox, not a committee member's address. */
+export const REPORT_EMAIL = "dcu.sciencehealthsoc@gmail.com";
 
 export const MAX_ACTIVE_LISTINGS = 3;
 export const MESSAGE_MAX_LENGTH = 1000;
