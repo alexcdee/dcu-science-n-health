@@ -30,6 +30,7 @@ import * as nextauth from "@/app/api/auth/[...nextauth]/route";
 import * as adminAction from "@/app/api/admin/action/route";
 import * as committeeDecide from "@/app/api/committee/decide/route";
 import * as committeeRemove from "@/app/api/committee/remove/route";
+import { buildRow } from "@/lib/sheet";
 import { listActive } from "@/lib/committee-repo";
 import * as priceRoute from "@/app/api/listings/[id]/price/route";
 import * as exportCsv from "@/app/api/committee/export/route";
@@ -181,7 +182,15 @@ describe("committee decisions", () => {
     }
     as(committee);
     expect((await listActive(mocks.db as Db)).map((row) => row.id)).toEqual([ticketId]);
+    mocks.email.mockClear();
     expect((await committeeRemove.POST(request({ ticketId }))).status).toBe(200);
+    await flush();
+    const sent = (mocks.email.mock.calls as unknown as [{ to: string[]; subject: string; text: string }][])
+      .map(([mail]) => mail)
+      .filter((mail) => mail.subject.startsWith("Ticket listing removed"));
+    expect(sent.map((mail) => mail.to.length)).toEqual([1, 1, 2]); // seller, buyer, committee
+    expect(sent[2].text).toContain("(was requested)");
+    expect((await buildRow(mocks.db as Db, ticketId))?.[8]).toBe("Removed");
     expect(await listActive(mocks.db as Db)).toEqual([]);
     expect((await pg.query("SELECT status FROM deals WHERE id = $1", [dealId])).rows[0]).toEqual({ status: "cancelled" });
     expect((await committeeRemove.POST(request({ ticketId }))).status).toBe(404);
@@ -216,7 +225,7 @@ describe("committee decisions", () => {
 
     expect((await decide.POST(request({ token: accept }))).status).toBe(400); // must say who
     expect((await decide.POST(request({ token: accept, by: "nobody@example.com" }))).status).toBe(400);
-    expect((await json(await decide.POST(request({ token: accept, by: "committee@dcu.ie" })))).data).toEqual({ decided: true, ticketId: id });
+    expect((await json(await decide.POST(request({ token: accept, by: "committee@dcu.ie" })))).data).toEqual({ decided: true, ticketId: id, cancelled: [] });
     const late = await json(await decide.POST(request({ token: reject, by: "other@dcu.ie" })));
     expect(late.data).toMatchObject({ decided: false, by: "committee:committee@dcu.ie" });
     expect((await pg.query("SELECT verification, decided_by FROM tickets")).rows).toEqual([{ verification: "verified", decided_by: "committee:committee@dcu.ie" }]);
@@ -245,7 +254,8 @@ describe("deal flow over the API", () => {
     }
     await flush();
     const agreementMails = mocks.email.mock.calls.filter((call) => (call as unknown as [{ subject: string }])[0].subject.startsWith("Ticket sale agreed"));
-    expect(agreementMails).toHaveLength(1);
+    // Seller, buyer and committee each get their own.
+    expect(agreementMails).toHaveLength(3);
     expect((await pg.query("SELECT status FROM deals")).rows).toEqual([{ status: "completed" }]);
   });
 

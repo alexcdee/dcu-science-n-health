@@ -24,7 +24,7 @@ export type PublicTicket = {
 
 export type Decision = "verified" | "rejected";
 export type DecisionOutcome =
-  | { decided: true; ticketId: string }
+  | { decided: true; ticketId: string; cancelled: string[] }
   | { decided: false; by: string | null; at: string | null };
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string }).code === "23505";
@@ -140,8 +140,8 @@ export async function decideListing(
     [ticketId, decision, actor],
   );
   if (rows[0]) {
-    if (decision === "rejected") await cancelOpenDeals(db, ticketId, actor);
-    return { decided: true, ticketId };
+    const cancelled = decision === "rejected" ? await cancelOpenDeals(db, ticketId, actor) : [];
+    return { decided: true, ticketId, cancelled };
   }
   const { rows: existing } = await db.query<{ decided_by: string | null; decided_at: Date | null }>(
     "SELECT decided_by, decided_at FROM tickets WHERE id = $1",
@@ -180,7 +180,7 @@ export async function setAskingPrice(db: Db, ticketId: string, sellerId: string,
 }
 
 /** Admin removal. A completed sale stays on record. */
-export async function removeListing(db: Db, ticketId: string, actor: string): Promise<void> {
+export async function removeListing(db: Db, ticketId: string, actor: string): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
     `WITH changed AS (
        UPDATE tickets SET listing_state = 'removed' WHERE id = $1 AND listing_state = 'active' RETURNING id
@@ -191,7 +191,7 @@ export async function removeListing(db: Db, ticketId: string, actor: string): Pr
     [ticketId, actor],
   );
   if (!rows[0]) throw new HttpError(404, "That listing is not active.");
-  await cancelOpenDeals(db, ticketId, actor);
+  return cancelOpenDeals(db, ticketId, actor);
 }
 
 export type DecisionTicket = {

@@ -1,6 +1,7 @@
 import { background } from "@/lib/background";
 import { getDb } from "@/lib/db";
 import { enforceSameOrigin, handle, ok, readBody } from "@/lib/http";
+import { notifyRemoval } from "@/lib/notify";
 import { removeSchema } from "@/lib/schemas";
 import { requireCommittee } from "@/lib/session";
 import { syncTicket } from "@/lib/sheet";
@@ -13,7 +14,10 @@ export const POST = (request: Request) =>
     const user = await requireCommittee();
     const { ticketId } = await readBody(request, removeSchema);
     const db = getDb();
-    await removeListing(db, ticketId, `committee:${user.email}`);
-    background(() => syncTicket(db, ticketId));
+    const cancelled = await removeListing(db, ticketId, `committee:${user.email}`);
+    background(async () => {
+      await syncTicket(db, ticketId);
+      await notifyRemoval(db, ticketId, cancelled);
+    });
     return ok({ done: true });
   });

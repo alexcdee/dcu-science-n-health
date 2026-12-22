@@ -4,6 +4,7 @@ import { background } from "@/lib/background";
 import { getDb } from "@/lib/db";
 import { adminCancelDeal } from "@/lib/deals-repo";
 import { enforceRateLimit, enforceSameOrigin, handle, HttpError, ok, readBody } from "@/lib/http";
+import { notifyRemoval } from "@/lib/notify";
 import { adminActionSchema } from "@/lib/schemas";
 import { syncTicket } from "@/lib/sheet";
 import { removeListing } from "@/lib/tickets-repo";
@@ -17,7 +18,15 @@ export const POST = (request: Request) =>
     }
     const { kind, id } = await readBody(request, adminActionSchema);
     const db = getDb();
-    const ticketId = kind === "cancelDeal" ? await adminCancelDeal(db, id) : (await removeListing(db, id, "admin"), id);
-    background(() => syncTicket(db, ticketId));
+    if (kind === "cancelDeal") {
+      const ticketId = await adminCancelDeal(db, id);
+      background(() => syncTicket(db, ticketId));
+    } else {
+      const cancelled = await removeListing(db, id, "admin");
+      background(async () => {
+        await syncTicket(db, id);
+        await notifyRemoval(db, id, cancelled);
+      });
+    }
     return ok({ done: true });
   });

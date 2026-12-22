@@ -173,7 +173,7 @@ describe("listings", () => {
   it("first committee decision wins and is recorded", async () => {
     const seller = await addUser(pg, "s@example.com");
     const id = await addTicket(pg, seller, {}, false);
-    expect(await decideListing(db(), id, "verified", "a@dcu.ie")).toEqual({ decided: true, ticketId: id });
+    expect(await decideListing(db(), id, "verified", "a@dcu.ie")).toEqual({ decided: true, ticketId: id, cancelled: [] });
     const second = await decideListing(db(), id, "rejected", "b@dcu.ie");
     expect(second).toMatchObject({ decided: false, by: "a@dcu.ie" });
     const { rows } = await pg.query<{ actor: string; type: string }>("SELECT actor, type FROM deal_events WHERE type = 'verify'");

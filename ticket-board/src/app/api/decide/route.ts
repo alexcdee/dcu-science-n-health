@@ -2,6 +2,7 @@ import { background } from "@/lib/background";
 import { getDb } from "@/lib/db";
 import { readDecisionToken } from "@/lib/decision-token";
 import { enforceRateLimit, enforceSameOrigin, handle, HttpError, ok, readBody } from "@/lib/http";
+import { notifyRemoval } from "@/lib/notify";
 import { decideTokenSchema } from "@/lib/schemas";
 import { currentUser } from "@/lib/session";
 import { committeeNotifyEmails } from "@/lib/settings";
@@ -27,6 +28,11 @@ export const POST = (request: Request) =>
 
     const db = getDb();
     const outcome = await decideListing(db, decision.ticketId, decision.decision, `committee:${who}`);
-    if (outcome.decided) background(() => syncTicket(db, decision.ticketId));
+    if (outcome.decided) {
+      background(async () => {
+        await syncTicket(db, decision.ticketId);
+        if (decision.decision === "rejected") await notifyRemoval(db, decision.ticketId, outcome.cancelled);
+      });
+    }
     return ok(outcome);
   });

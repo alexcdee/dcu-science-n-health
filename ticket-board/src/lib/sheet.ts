@@ -42,6 +42,7 @@ type Row = {
   holder_email: string;
   asking_cents: number;
   verification: string;
+  listing_state: string;
   deal_status: string | null;
   buyer_name: string | null;
   buyer_email: string | null;
@@ -60,7 +61,7 @@ const euros = (cents: number) => (cents / 100).toFixed(2);
 export async function buildRow(db: Db, ticketId: string): Promise<string[] | null> {
   const { rows } = await db.query<Row>(
     `SELECT t.id, t.event, t.created_at, s.email AS seller_email, t.holder_name, t.holder_email,
-            t.asking_cents, t.verification, d.status AS deal_status,
+            t.asking_cents, t.verification, t.listing_state, d.status AS deal_status,
             b.name AS buyer_name, b.email AS buyer_email, d.completed_at,
             t.event_date < current_date - $2::int AS past_retention, t.decided_by, t.decided_at
      FROM tickets t
@@ -88,7 +89,8 @@ export async function buildRow(db: Db, ticketId: string): Promise<string[] | nul
     person(row.holder_email),
     euros(row.asking_cents),
     VERIFICATION_LABEL[row.verification] ?? row.verification,
-    row.deal_status ? (DEAL_LABEL[row.deal_status] ?? "None") : "None",
+    // A removed listing says so, whatever stage its deal had reached.
+    row.listing_state === "removed" ? "Removed" : row.deal_status ? (DEAL_LABEL[row.deal_status] ?? "None") : "None",
     hasOwner ? person(row.buyer_name) : "",
     hasOwner ? person(row.buyer_email) : "",
     row.completed_at?.toISOString() ?? "",
