@@ -1,4 +1,4 @@
-import { NOTIFY_GAP_MINUTES, ONLINE_WINDOW_SECONDS } from "./config";
+import { INSTAGRAM_URL, NOTIFY_GAP_MINUTES, ONLINE_WINDOW_SECONDS } from "./config";
 import type { Db } from "./db";
 import { createDecisionToken } from "./decision-token";
 import { loadDeal } from "./deals-repo";
@@ -41,6 +41,20 @@ export async function notifyAgreement(db: Db, dealId: string): Promise<void> {
   const deal = await loadDeal(db, dealId);
   const to = agreementRecipients();
   if (!deal) return;
+  // One email each: the two people never see each other's address.
+  for (const email of [deal.sellerEmail, deal.buyerEmail]) {
+    await sendEmailQuietly({
+      to: [email],
+      subject: `Ticket sale agreed: ${deal.event}`,
+      text: [
+        `The sale for ${deal.event} (${deal.eventDate}) is agreed at ${euros(deal.askingCents)}.`,
+        "",
+        "Never send money before you've checked the other person. The committee never asks for money.",
+        "",
+        `Deal: ${pageUrl(`/deal/${deal.id}`)}`,
+      ].join("\n"),
+    });
+  }
   if (to.length === 0) return void console.error("COMMITTEE_EMAIL is not set; no agreement email sent");
   await sendEmailQuietly({
     to,
@@ -55,6 +69,45 @@ export async function notifyAgreement(db: Db, dealId: string): Promise<void> {
       "",
       `Deal: ${pageUrl(`/deal/${deal.id}`)}`,
     ].join("\n"),
+  });
+}
+
+/** A listing was removed or rejected: tell the seller, every buyer who lost a deal, and the committee. */
+export async function notifyRemoval(db: Db, ticketId: string, cancelledDealIds: string[]): Promise<void> {
+  const ticket = await getTicketForDecision(db, ticketId);
+  if (!ticket) return;
+  const what = `${ticket.event} (${ticket.eventDate})`;
+  const subject = `Ticket listing removed: ${ticket.event}`;
+  const help = `Questions, or money already sent? Message the committee: ${INSTAGRAM_URL}`;
+
+  await sendEmailQuietly({
+    to: [ticket.sellerEmail],
+    subject,
+    text: `Your listing for ${what} has been removed by the committee. Any open deal on it is cancelled.\n\n${help}`,
+  });
+
+  const lines: string[] = [];
+  for (const dealId of cancelledDealIds) {
+    const deal = await loadDeal(db, dealId);
+    if (!deal) continue;
+    const { rows } = await db.query<{ from_status: string }>(
+      "SELECT from_status FROM deal_events WHERE deal_id = $1 AND type = 'cancel'",
+      [dealId],
+    );
+    lines.push(`Cancelled deal: ${deal.buyerEmail} (was ${rows[0]?.from_status ?? "open"})`);
+    await sendEmailQuietly({
+      to: [deal.buyerEmail],
+      subject,
+      text: `The listing for ${what} has been removed, so your deal is cancelled. Do not send any money for it.\n\n${help}`,
+    });
+  }
+
+  const to = agreementRecipients();
+  if (to.length === 0) return void console.error("COMMITTEE_EMAIL is not set; no removal email sent");
+  await sendEmailQuietly({
+    to,
+    subject,
+    text: [`Removed: ${what}`, `Seller: ${ticket.sellerEmail}`, ...(lines.length ? lines : ["No open deals."])].join("\n"),
   });
 }
 
